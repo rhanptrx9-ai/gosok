@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Gosok Kotak Hadiah</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      background: linear-gradient(135deg, #f6d365, #fda085);
+      font-family: 'Comic Sans MS', cursive, sans-serif;
+      text-align: center;
+      padding: 30px;
+    }
+    h1 {
+      font-size: 26px;
+      margin-bottom: 25px;
+      color: #fff;
+      text-shadow: 2px 2px #e27d60;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      grid-gap: 15px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    .card {
+      position: relative;
+      width: 100px;
+      height: 100px;
+      border-radius: 12px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      transition: transform 0.2s ease;
+      background: #ffffff;
+    }
+
+    .card:hover {
+      transform: scale(1.05);
+    }
+
+    .hidden-message {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: #fff8e7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      z-index: 1;
+    }
+
+    .hidden-message img {
+      max-width: 80%;
+      max-height: 80%;
+    }
+
+    canvas {
+      position: absolute; top: 0; left: 0; z-index: 3; width: 100px; height: 100px; cursor: grab; border-radius: 12px; background-color: #b0b0b0; touch-action: none; 
+    }
+
+    #hadiah, #gagal {
+      margin-top: 30px;
+      display: none;
+    }
+
+    .btn-hadiah {
+      background: #38b000;
+      padding: 14px 30px;
+      font-size: 18px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: bold;
+      color: white;
+      animation: blink 1s infinite alternate;
+      box-shadow: 0 0 15px rgba(56,176,0,0.6);
+    }
+
+    .btn-reset {
+      background: #d62828;
+      color: #fff;
+      padding: 12px 24px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    @keyframes blink {
+      from { box-shadow: 0 0 10px #70e000; }
+      to { box-shadow: 0 0 20px #70e000, 0 0 30px #70e000; }
+    }
+  </style>
+</head>
+<body>
+  <h1>🎁 Gosok Semua Hadiah, Tapi Jangan Sampai Gosok Tengkorak!</h1>
+  <div class="grid" id="grid"></div>
+
+  <div id="hadiah">
+    <h2>🎉 Selamat! Kamu Menang!</h2>
+    <a id="hadiahLink" href="https://link.dana.id/danakaget?c=sltplsaju&r=gG6E86&orderId=20251113101214585515010300166662448964956" target="_blank">
+      <button class="btn-hadiah">Ambil Hadiahmu 💰</button>
+    </a>
+  </div>
+
+  <div id="gagal">
+    <h2>☠️ Kamu menggosok zonk! Coba lagi ya!</h2>
+    <button class="btn-reset" onclick="window.location.reload()">Ulangi</button><br>
+    <button class="btn-reset" onclick="resetLink()">Reset Link Hadiah</button>
+  </div>
+
+  <script>
+    // ====== LINK HADIAH DEFAULT ======
+    let defaultLink = "https://link.dana.id/danakaget?c=sltplsaju&r=gG6E86&orderId=20251113101214585515010300166662448964956";
+
+    // ====== LOAD LINK DARI LOCALSTORAGE ======
+    let hadiahLink = localStorage.getItem("hadiahLink") || defaultLink;
+    document.getElementById("hadiahLink").href = hadiahLink;
+
+    // ====== FUNGSI RESET LINK ======
+    function resetLink(){
+      localStorage.setItem("hadiahLink", defaultLink);
+      document.getElementById("hadiahLink").href = defaultLink;
+      alert("Link hadiah telah di-reset!");
+    }
+
+    // ====== GAME GOSOK ======
+    window.addEventListener('DOMContentLoaded', () => {
+      const grid = document.getElementById('grid');
+      const zonkIndex = Math.floor(Math.random() * 9);
+      let hadiahTerselesaikan = 0;
+      let gameOver = false;
+
+      for (let i = 0; i < 9; i++) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const isZonk = i === zonkIndex;
+
+        const contentHTML = isZonk
+          ? '<img src="https://i.postimg.cc/W13gkFKV/d37e0d9e9c35fcc4f9f899ee67b08863.jpg" alt="Zonk">'
+          : '<img src="https://i.postimg.cc/8Cc4NnDh/f9c9a107c5f0d0031073b6eb6f8d9c4e.jpg" alt="Hadiah">';
+
+        card.innerHTML = `
+          <div class="hidden-message">${contentHTML}</div>
+          <canvas width="100" height="100"></canvas>
+        `;
+
+        grid.appendChild(card);
+
+        const canvas = card.querySelector('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#888';
+        ctx.fillRect(0, 0, 100, 100);
+        ctx.globalCompositeOperation = 'source-over';
+
+        let isDrawing = false;
+
+        function getPos(e) {
+          const rect = canvas.getBoundingClientRect();
+          const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+          const y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+          return { x, y };
+        }
+
+        function scratch(e) {
+          if (!isDrawing || gameOver) return;
+          const pos = getPos(e);
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, 20, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        function checkReveal() {
+          if (gameOver) return;
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          let total = imgData.data.length / 4, cleared = 0;
+          for (let i = 0; i < imgData.data.length; i += 4) {
+            if (imgData.data[i + 3] === 0) cleared++;
+          }
+          const percentage = cleared / total;
+
+          if (isZonk && percentage > 0.1) {
+            canvas.style.display = 'none';
+            document.getElementById('gagal').style.display = 'block';
+            gameOver = true;
+          } else if (!isZonk && percentage > 0.5) {
+            canvas.style.display = 'none';
+            hadiahTerselesaikan++;
+            if (hadiahTerselesaikan === 8) {
+              document.getElementById('hadiah').style.display = 'block';
+              gameOver = true;
+            }
+          }
+        }
+
+        canvas.addEventListener('mousedown', () => isDrawing = true);
+        canvas.addEventListener('mouseup', () => { isDrawing = false; checkReveal(); });
+        canvas.addEventListener('mousemove', scratch);
+
+        canvas.addEventListener('touchstart', (e) => { isDrawing = true; e.preventDefault(); }, { passive: false });
+        canvas.addEventListener('touchend', (e) => { isDrawing = false; checkReveal(); }, { passive: false });
+        canvas.addEventListener('touchmove', scratch, { passive: false });
+      }
+    });
+  </script>
+</body>
+</html>
